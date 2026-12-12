@@ -7,9 +7,11 @@ Small models learn a task from a golden dataset, then beat the bigger model that
 | Use case | Industry / data shape | Data | Rows | Baseline | GEPA-optimized | Fine-tuned Qwen3.5-4B | Fine-tuned Gemma 4 |
 |---|---|---|---|---|---|---|---|
 | [JSON extraction](tasks/json-extraction/) | API responses, structured generation | json-mode-eval, public | 100 (30 held out) | 83.1 (GPT-4o-mini) | 85.6 | **88.9** | — |
-| [Receipt extraction](tasks/receipt-extraction/) | Finance / retail, noisy OCR documents | SROIE scanned receipts, real + human-annotated | 200 (60 held out) | 72.9 (GPT-4o-mini) | 84.2 | **89.2** | **87.1** (E4B) |
+| [Receipt extraction](tasks/receipt-extraction/) | Finance / retail, noisy OCR documents | SROIE scanned receipts, real + human-annotated | 200 (60 held out) | withdrawn, see note | withdrawn | withdrawn | withdrawn |
 | [Contract clause extraction](tasks/contract-clause-extraction/) | Legal / compliance, long-document extraction | CUAD v1, real contracts + expert legal annotation | 200 (60 held out) | 34.0 (gpt-5.4-mini) | 36.3 | *pending* | *pending* (E4B + E2B) |
 | [Document type classification](tasks/document-type-classification/) | Document automation, noisy OCR classification | Corrected Tobacco3482 OCR text, real labels | 200 (60 held out) | 78.3 (gpt-5.4-mini) | 81.7 | **80.0** | **86.7** (E4B) |
+
+**Receipt extraction is being rebuilt (13 Dec 2026).** An audit found that 3 of its 60 held-out receipts are also training rows with the same answer, and 2 held-out receipts are repeated. For a fine-tuned model those 3 rows are not a test, so the receipt numbers are withdrawn until the split is rebuilt without repeated receipts and every row is measured again. The earlier numbers and the audit are in [RERUN-2026-12-RESULTS.md](RERUN-2026-12-RESULTS.md). The other three tasks have no held-out input that is also a training input.
 
 ![Intent classification, exact-match accuracy on the full public test splits of Banking77 and CLINC150, Apprentice's recorded runs beside published numbers from OpenRouter, stacktoheap, the Banking77 paper, TRACER and DeepOpen](assets/intent-classification-accuracy.svg)
 
