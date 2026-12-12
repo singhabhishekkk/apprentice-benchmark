@@ -68,3 +68,24 @@ it. Each run gets `--cost-cap 0.80`, so the 24 runs cannot pass 19.20 dollars. T
 
 The driver is `rerun_driver.sh`. Each run works in its own folder under `rerun-results/` so that two runs never write
 the same `optimized_program.json`.
+
+## Amendment 2 (13 Dec 2026, 02:15 IST, during the full run)
+
+Two faults were found by reading the run logs, before any result table was written.
+
+1. The OpenAI account ran out of credits in the middle of the run. From then on every `gpt-6-luna` call was refused
+   ("You have no credits remaining"). Four runs are invalid and are moved, unchanged, to
+   `rerun-results/invalid-no-credits/`: contract-clause s1, document-type s1, json-extraction s2 and receipt-extraction
+   s2. Each shows the tell: 0 reflection calls and an "optimized" score equal to the baseline, because the optimizer
+   could not ask its model anything and returned the starting prompt. They are not results and are not published.
+   The runner now stops such a run as invalid, and the driver prints REFUSED.
+2. The first contract-clause run on `claude-haiku-5-5` (seed 0) passed its 0.80 dollar cap after optimization and
+   before the final scoring, so it has no optimized score. It is moved to `rerun-results/stopped-at-cap/`. The cap
+   for the remaining `claude-haiku-5-5` runs is 1.20 dollars a run. The total cap of 20 dollars for the re-run stays.
+
+State of the valid runs at this point: `claude-haiku-5-5` has json-extraction and receipt-extraction on three seeds,
+contract-clause on one seed (s1) and document-type on two. `gpt-6-luna` has json-extraction and receipt-extraction on
+two seeds, contract-clause and document-type on one. Known spend of the valid and invalid runs so far: about 5 dollars.
+
+The `gpt-6-luna` runs continue only after the account has credits again. Nothing else changes: same tasks, split,
+prompt, metric, seeds and scoring of failures.

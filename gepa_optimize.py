@@ -166,6 +166,16 @@ def main() -> None:
         # Known cost only: a call whose price the library does not know adds nothing.
         return sum(h["cost"] for lm in (student, reflection) for h in lm.history if h.get("cost"))
 
+    def refused() -> str | None:
+        """The provider's own refusal text if any call was refused for credits, quota or auth."""
+        for lm in (student, reflection):
+            for h in lm.history:
+                text = str(h.get("response") or "") + str(h.get("error") or "")
+                for mark in ("no credits remaining", "credit_balance_exhausted", "insufficient_quota", "invalid_api_key"):
+                    if mark in text:
+                        return mark
+        return None
+
     def rows(result) -> list[float]:
         return [float(getattr(score, "score", score) or 0.0) for _, _, score in result.results]
 
@@ -216,6 +226,9 @@ def main() -> None:
     optimized = optimizer.compile(program, trainset=trainset)
 
     optimized.save("optimized_program.json")
+    # GEPA that never asked its reflection model did not optimize anything: the provider refused, or the run broke.
+    if not reflection.history or refused():
+        return finish(f"invalid: the optimizer made {len(reflection.history)} reflection calls ({refused() or 'no refusal text seen'}); no optimized score")
     if args.cost_cap is not None and spent() > args.cost_cap:
         return finish("cost cap reached after GEPA; the optimized prompt is saved and not scored")
     optimized_score = evaluate(optimized)
