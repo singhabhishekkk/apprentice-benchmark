@@ -12,8 +12,9 @@ run_one() {  # task metric model seed
     (cd "rerun-results/$name" && uv run --quiet --project "$root" python "$root/gepa_optimize.py" \
         --data "$root/tasks/$task/golden.csv" --metric "$metric" --model "$model" --reflection-model "$model" \
         --gepa-seed "$seed" --cost-cap "${COST_CAP:-0.80}" --out result.json > run.log 2>&1)
+    local code=$?
     grep -q "no credits remaining\|insufficient_quota" "rerun-results/$name/run.log" && echo "REFUSED $name: the provider refused calls (credits or quota). This run is invalid."
-    echo "ended $name exit=$? $(grep -E '^(baseline|optimized):' "rerun-results/$name/run.log" | tr '\n' ' ') $(grep '^known cost' "rerun-results/$name/run.log")"
+    echo "ended $name exit=$code $(grep -E '^(baseline|optimized):' "rerun-results/$name/run.log" | tr '\n' ' ') $(grep '^known cost' "rerun-results/$name/run.log")"
 }
 for seed in 0 1 2; do
     for spec in "json-extraction json" "receipt-extraction json" "contract-clause-extraction json" "document-type-classification exact"; do

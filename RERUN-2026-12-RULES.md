@@ -89,3 +89,11 @@ two seeds, contract-clause and document-type on one. Known spend of the valid an
 
 The `gpt-6-luna` runs continue only after the account has credits again. Nothing else changes: same tasks, split,
 prompt, metric, seeds and scoring of failures.
+
+## Amendment 3 (13 Dec 2026, after the claude-haiku-5-5 runs ended)
+
+The audit that these rules promised found that the receipt split has 3 held-out receipts whose input and gold answer
+are also in the training part, and 2 receipts repeated inside the held-out rows. The other three tasks have none.
+`RERUN-2026-12-RESULTS.md` reports the receipt rows both on all 60 rows and on the 55 clean rows, and bounds the effect
+on the earlier fine-tune score. As the rules say, the receipt task is to be rebuilt and every comparator re-run before
+a receipt row is quoted as new. Nothing is published from this re-run until the owner has seen it.
