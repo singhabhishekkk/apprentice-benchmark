@@ -41,9 +41,9 @@ A stricter reading publishes no JSON cost at all, because two of its four levels
 Score in this run: 86.4. The notebook scored 88.9.
 
 ## What the numbers say
-- At steady high use, the small model costs about 35 times less than plain Haiku on document types (0.0043 against
-  0.153) and about 7 times less on JSON (0.020 against 0.143). Against the optimized Haiku prompt: about 73 times and
-  about 13 times.
+- At full use the small model costs less: 0.0043 dollars for 1,000 document type requests at 91,700 requests in
+  one hour, against 0.153 for plain Haiku and 0.312 for its optimized prompt; and 0.020 dollars for 1,000 JSON
+  requests at 19,580 requests in one hour, against 0.143 and 0.253. These ratios hold only at those volumes.
 - At low use the order turns. Below about 1,250 to 2,700 requests in one hour, Haiku costs less than a GPU that is
   rented for the whole hour.
 - The card's safe load depends on the task: 32 in flight for short answers, 8 for JSON answers.
