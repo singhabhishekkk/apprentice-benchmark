@@ -1,6 +1,6 @@
 # Re-run against current frontier models: results so far (13 Dec 2026)
 
-Rules, three amendments and every run file: `RERUN-2026-12-RULES.md` and `rerun-results/`. Scores are the runner's
+Rules, amendments and every run file: `RERUN-2026-12-RULES.md` and `rerun-results/`. Scores are the runner's
 own metric on the held-out rows of the fixed split (seed 42): field F1 for the three extraction tasks, exact match for
 document types. Plain prompt is the runner's unchanged signature. Optimized is DSPy GEPA light with the student as its
 own reflection model. Three GEPA seeds where a row says so. The mean is the number to quote; the range shows the noise.
@@ -58,6 +58,40 @@ before a receipt row is quoted as new.
 
 ## Money
 Known cost of every run of this re-run, the invalid and the stopped ones included: 7.89 dollars of the 20 dollar cap.
+
+## Haiku 5.5 prompt inference cost
+
+Each saved prompt was scored on the original held-out split with caching disabled in the client.
+The run used the model's default sampling settings. [Anthropic requires omitting temperature for Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide).
+Costs are in US dollars, scaled from the held-out rows to 1,000 requests.
+The plain prompt costs use the original run files. Each optimized prompt cost uses only the held-out scoring calls.
+Optimized costs show the mean and range across seeds 0, 1, and 2. Scores follow that seed order.
+
+### JSON extraction
+
+| Prompt | USD per 1,000 requests | Saved score | Scoring run score |
+|---|---:|---|---|
+| Plain | 0.14333333 | 84.44 | |
+| Optimized | 0.25320667 (0.19700667 to 0.34410667) | 86.94 / 90.56 / 89.72 | 86.94 / 90.56 / 89.72 |
+
+### Document types
+
+| Prompt | USD per 1,000 requests | Saved score | Scoring run score |
+|---|---:|---|---|
+| Plain | 0.15333333 | 76.67 | |
+| Optimized | 0.31198667 (0.25388667 to 0.42729500) | 81.67 / 80.00 / 80.00 | 80.00 / 78.33 / 83.33 |
+
+Seed 2 exceeded the two-point tolerance by scoring 3.33 points above its saved score.
+
+### Contract clauses
+
+| Prompt | USD per 1,000 requests | Saved score | Scoring run score |
+|---|---:|---|---|
+| Plain | 0.38666667 | 35.67 | |
+| Optimized | 0.85322556 (0.77267333 to 0.89713000) | 39.33 / 43.33 / 37.33 | 40.00 / 43.33 / 39.33 |
+
+The nine scoring runs cost $0.23252680. All nine finished within the cost caps.
+The scorer recorded zero refusals and zero empty answers. Each `optimized_inference.json` records the cost, token totals, and row failures.
 
 ## What this does not show
 - The six missing gpt-6-luna runs.

@@ -97,3 +97,9 @@ are also in the training part, and 2 receipts repeated inside the held-out rows.
 `RERUN-2026-12-RESULTS.md` reports the receipt rows both on all 60 rows and on the 55 clean rows, and bounds the effect
 on the earlier fine-tune score. As the rules say, the receipt task is to be rebuilt and every comparator re-run before
 a receipt row is quoted as new. Nothing is published from this re-run until the owner has seen it.
+
+## Amendment 4 (13 Dec 2026, after the scores were known)
+
+This amendment adds a cost measurement for the saved Haiku 5.5 prompts on the original held-out split.
+It changes no original score. Measure the three seeds for JSON extraction, document types, and contract clauses.
+Each run has a $0.60 cap, with a $2.50 total cap. Exclude stopped runs from cost averages.

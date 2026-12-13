@@ -115,6 +115,69 @@ class ExtractExact(dspy.Signature):
     extracted: str = dspy.OutputField(desc="answer text only")
 
 
+def score_saved_program(args, program, devset, metric, lm_kwargs) -> None:
+    from pathlib import Path
+
+    student = dspy.LM(args.model, cache=False, **lm_kwargs)
+    program.load(args.score_program)
+    program.set_lm(student)
+    report = {
+        "held_out_rows": len(devset),
+        "model": args.model,
+        "dspy": dspy.__version__,
+    }
+    failures = []
+    scores = []
+    spend = 0.0
+    tokens: dict[str, int] = {}
+    stopped = None
+    for row, example in enumerate(devset, 1):
+        if args.cost_cap is not None and spend >= args.cost_cap:
+            stopped = "cost cap reached"
+            break
+        start = len(student.history)
+        prediction = None
+        reason = None
+        try:
+            prediction = program(**example.inputs())
+        except Exception as error:
+            reason = type(error).__name__
+        calls = student.history[start:]
+        unknown_cost = False
+        for call in calls:
+            cost = call.get("cost")
+            if cost is None:
+                unknown_cost = True
+            else:
+                spend += cost
+            for key, usage_key in (("input_tokens", "prompt_tokens"), ("output_tokens", "completion_tokens")):
+                value = call["usage"].get(usage_key, call["usage"].get(key))
+                if value is not None:
+                    tokens[key] = tokens.get(key, 0) + value
+            for choice in call["response"].choices:
+                if choice.finish_reason in {"refusal", "content_filter"} or getattr(choice.message, "refusal", None):
+                    reason = "refusal"
+        if prediction is not None and not answer_text(prediction).strip():
+            reason = reason or "empty answer"
+        score = 0.0 if reason else float(metric(example, prediction).score)
+        scores.append(score)
+        if reason or score == 0:
+            failures.append({"row": row, "reason": reason or "zero score"})
+        if args.cost_cap is not None and spend >= args.cost_cap:
+            stopped = "cost cap reached"
+            break
+        if unknown_cost or (not calls and reason):
+            stopped = "call cost unavailable" if unknown_cost else reason
+            break
+
+    report.update(tokens, score=round(100 * sum(scores) / len(devset), 2) if not stopped and devset else None,
+                  cost_usd=spend, scored_rows=len(scores), stopped=stopped, failures=failures)
+    output = json.dumps(report, indent=2) + "\n"
+    if args.out:
+        Path(args.out).write_text(output, encoding="utf-8")
+    print(output, end="")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", required=True, help="CSV with golden input/output pairs")
@@ -148,19 +211,18 @@ def main() -> None:
     )
     parser.add_argument("--gepa-seed", type=int, default=0, help="GEPA's own seed (the split seed is --seed)")
     parser.add_argument("--limit", type=int, default=None, help="smoke test: score only the first N held-out rows and skip GEPA")
+    parser.add_argument("--score-program", help="score this saved JSON program on the held-out split")
     parser.add_argument("--cost-cap", type=float, default=None, help="stop before GEPA, or before the final scoring, once known spend in US dollars passes this")
     parser.add_argument("--out", default=None, help="write scores, per-row results, models, versions and known cost to this JSON file")
     args = parser.parse_args()
+    if args.score_program and args.limit is not None:
+        parser.error("--score-program requires the full held-out split")
 
     lm_kwargs: dict[str, str] = {}
     if args.api_base:
         lm_kwargs["api_base"] = args.api_base
     if args.api_key:
         lm_kwargs["api_key"] = args.api_key
-
-    student = dspy.LM(args.model, **lm_kwargs)
-    reflection = dspy.LM(args.reflection_model, **lm_kwargs)
-    dspy.configure(lm=student)
 
     def spent() -> float:
         # Known cost only: a call whose price the library does not know adds nothing.
@@ -189,6 +251,13 @@ def main() -> None:
 
     metric = exact_match_metric if args.metric == "exact" else json_field_metric
     program = dspy.Predict(ExtractExact if args.metric == "exact" else Extract)
+    if args.score_program:
+        return score_saved_program(args, program, devset, metric, lm_kwargs)
+
+    student = dspy.LM(args.model, **lm_kwargs)
+    reflection = dspy.LM(args.reflection_model, **lm_kwargs)
+    dspy.configure(lm=student)
+
     evaluate = dspy.Evaluate(
         devset=devset,
         metric=metric,
