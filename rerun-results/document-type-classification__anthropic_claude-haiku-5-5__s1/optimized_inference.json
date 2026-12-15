@@ -1,0 +1,65 @@
+{
+  "held_out_rows": 60,
+  "model": "anthropic/claude-haiku-5-5",
+  "dspy": "3.2.1",
+  "input_tokens": 224382,
+  "output_tokens": 6399,
+  "score": 78.33,
+  "cost_usd": 0.025637699999999996,
+  "scored_rows": 60,
+  "stopped": null,
+  "failures": [
+    {
+      "row": 3,
+      "reason": "zero score"
+    },
+    {
+      "row": 5,
+      "reason": "zero score"
+    },
+    {
+      "row": 7,
+      "reason": "zero score"
+    },
+    {
+      "row": 13,
+      "reason": "zero score"
+    },
+    {
+      "row": 15,
+      "reason": "zero score"
+    },
+    {
+      "row": 34,
+      "reason": "zero score"
+    },
+    {
+      "row": 35,
+      "reason": "zero score"
+    },
+    {
+      "row": 38,
+      "reason": "zero score"
+    },
+    {
+      "row": 43,
+      "reason": "zero score"
+    },
+    {
+      "row": 45,
+      "reason": "zero score"
+    },
+    {
+      "row": 47,
+      "reason": "zero score"
+    },
+    {
+      "row": 50,
+      "reason": "zero score"
+    },
+    {
+      "row": 60,
+      "reason": "zero score"
+    }
+  ]
+}

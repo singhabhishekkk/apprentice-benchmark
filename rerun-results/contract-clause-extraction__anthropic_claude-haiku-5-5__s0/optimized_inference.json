@@ -1,0 +1,25 @@
+{
+  "held_out_rows": 60,
+  "model": "anthropic/claude-haiku-5-5",
+  "dspy": "3.2.1",
+  "input_tokens": 267504,
+  "output_tokens": 53284,
+  "score": 40.0,
+  "cost_usd": 0.0533924,
+  "scored_rows": 60,
+  "stopped": null,
+  "failures": [
+    {
+      "row": 10,
+      "reason": "zero score"
+    },
+    {
+      "row": 32,
+      "reason": "zero score"
+    },
+    {
+      "row": 60,
+      "reason": "zero score"
+    }
+  ]
+}

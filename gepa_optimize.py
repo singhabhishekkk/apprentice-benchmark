@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import random
 
 import dspy
@@ -31,6 +32,18 @@ def load_dataset(path: str, input_col: str, output_col: str) -> list[dspy.Exampl
     return examples
 
 
+_MARKER = re.compile(r"\s*\[\[\s*##\s*completed\s*##\s*\]\]\s*$")
+
+
+def answer_text(prediction) -> str:
+    """The answer field without a trailing DSPy completion marker.
+
+    Some models close the marker without its last space, so the library's parser leaves it inside the
+    field. It is the library's own framing, not part of the answer, for every model alike.
+    """
+    return _MARKER.sub("", str(getattr(prediction, "extracted", "")))
+
+
 def json_field_metric(
     example: dspy.Example, prediction, trace=None, pred_name=None, pred_trace=None
 ):
@@ -46,7 +59,7 @@ def json_field_metric(
             score=0.0, feedback="gold output is not valid JSON; row should be cleaned"
         )
     try:
-        actual = json.loads(prediction.extracted)
+        actual = json.loads(answer_text(prediction))
     except (json.JSONDecodeError, AttributeError):
         return dspy.Prediction(
             score=0.0, feedback="output is not valid JSON; emit a single JSON object only"
@@ -79,7 +92,7 @@ def exact_match_metric(
     example: dspy.Example, prediction, trace=None, pred_name=None, pred_trace=None
 ):
     expected = str(example.expected).strip().casefold()
-    actual = str(getattr(prediction, "extracted", "")).strip().casefold()
+    actual = answer_text(prediction).strip().casefold()
     if actual == expected:
         return dspy.Prediction(score=1.0, feedback="exact match")
     return dspy.Prediction(
@@ -100,6 +113,69 @@ class ExtractExact(dspy.Signature):
 
     text: str = dspy.InputField()
     extracted: str = dspy.OutputField(desc="answer text only")
+
+
+def score_saved_program(args, program, devset, metric, lm_kwargs) -> None:
+    from pathlib import Path
+
+    student = dspy.LM(args.model, cache=False, **lm_kwargs)
+    program.load(args.score_program)
+    program.set_lm(student)
+    report = {
+        "held_out_rows": len(devset),
+        "model": args.model,
+        "dspy": dspy.__version__,
+    }
+    failures = []
+    scores = []
+    spend = 0.0
+    tokens: dict[str, int] = {}
+    stopped = None
+    for row, example in enumerate(devset, 1):
+        if args.cost_cap is not None and spend >= args.cost_cap:
+            stopped = "cost cap reached"
+            break
+        start = len(student.history)
+        prediction = None
+        reason = None
+        try:
+            prediction = program(**example.inputs())
+        except Exception as error:
+            reason = type(error).__name__
+        calls = student.history[start:]
+        unknown_cost = False
+        for call in calls:
+            cost = call.get("cost")
+            if cost is None:
+                unknown_cost = True
+            else:
+                spend += cost
+            for key, usage_key in (("input_tokens", "prompt_tokens"), ("output_tokens", "completion_tokens")):
+                value = call["usage"].get(usage_key, call["usage"].get(key))
+                if value is not None:
+                    tokens[key] = tokens.get(key, 0) + value
+            for choice in call["response"].choices:
+                if choice.finish_reason in {"refusal", "content_filter"} or getattr(choice.message, "refusal", None):
+                    reason = "refusal"
+        if prediction is not None and not answer_text(prediction).strip():
+            reason = reason or "empty answer"
+        score = 0.0 if reason else float(metric(example, prediction).score)
+        scores.append(score)
+        if reason or score == 0:
+            failures.append({"row": row, "reason": reason or "zero score"})
+        if args.cost_cap is not None and spend >= args.cost_cap:
+            stopped = "cost cap reached"
+            break
+        if unknown_cost or (not calls and reason):
+            stopped = "call cost unavailable" if unknown_cost else reason
+            break
+
+    report.update(tokens, score=round(100 * sum(scores) / len(devset), 2) if not stopped and devset else None,
+                  cost_usd=spend, scored_rows=len(scores), stopped=stopped, failures=failures)
+    output = json.dumps(report, indent=2) + "\n"
+    if args.out:
+        Path(args.out).write_text(output, encoding="utf-8")
+    print(output, end="")
 
 
 def main() -> None:
@@ -133,7 +209,14 @@ def main() -> None:
         default=30,
         help="Evaluate() error budget before the whole run is cancelled (default 30, well above dspy's default of a few).",
     )
+    parser.add_argument("--gepa-seed", type=int, default=0, help="GEPA's own seed (the split seed is --seed)")
+    parser.add_argument("--limit", type=int, default=None, help="smoke test: score only the first N held-out rows and skip GEPA")
+    parser.add_argument("--score-program", help="score this saved JSON program on the held-out split")
+    parser.add_argument("--cost-cap", type=float, default=None, help="stop before GEPA, or before the final scoring, once known spend in US dollars passes this")
+    parser.add_argument("--out", default=None, help="write scores, per-row results, models, versions and known cost to this JSON file")
     args = parser.parse_args()
+    if args.score_program and args.limit is not None:
+        parser.error("--score-program requires the full held-out split")
 
     lm_kwargs: dict[str, str] = {}
     if args.api_base:
@@ -141,16 +224,40 @@ def main() -> None:
     if args.api_key:
         lm_kwargs["api_key"] = args.api_key
 
-    dspy.configure(lm=dspy.LM(args.model, **lm_kwargs))
+    def spent() -> float:
+        # Known cost only: a call whose price the library does not know adds nothing.
+        return sum(h["cost"] for lm in (student, reflection) for h in lm.history if h.get("cost"))
+
+    def refused() -> str | None:
+        """The provider's own refusal text if any call was refused for credits, quota or auth."""
+        for lm in (student, reflection):
+            for h in lm.history:
+                text = str(h.get("response") or "") + str(h.get("error") or "")
+                for mark in ("no credits remaining", "credit_balance_exhausted", "insufficient_quota", "invalid_api_key"):
+                    if mark in text:
+                        return mark
+        return None
+
+    def rows(result) -> list[float]:
+        return [float(getattr(score, "score", score) or 0.0) for _, _, score in result.results]
 
     examples = load_dataset(args.data, args.input_col, args.output_col)
     random.Random(args.seed).shuffle(examples)
     split = int(len(examples) * 0.7)
     trainset, devset = examples[:split], examples[split:]
+    if args.limit:
+        devset = devset[: args.limit]
     print(f"dataset: {len(examples)} rows -> train {len(trainset)}, held-out {len(devset)}")
 
     metric = exact_match_metric if args.metric == "exact" else json_field_metric
     program = dspy.Predict(ExtractExact if args.metric == "exact" else Extract)
+    if args.score_program:
+        return score_saved_program(args, program, devset, metric, lm_kwargs)
+
+    student = dspy.LM(args.model, **lm_kwargs)
+    reflection = dspy.LM(args.reflection_model, **lm_kwargs)
+    dspy.configure(lm=student)
+
     evaluate = dspy.Evaluate(
         devset=devset,
         metric=metric,
@@ -161,19 +268,44 @@ def main() -> None:
 
     baseline_score = evaluate(program)
     print(f"\nbaseline score: {baseline_score}")
+    report = {"data": args.data, "metric": args.metric, "model": args.model, "reflection_model": args.reflection_model,
+              "split_seed": args.seed, "gepa_seed": args.gepa_seed, "train_rows": len(trainset), "held_out_rows": len(devset),
+              "dspy": dspy.__version__, "baseline": float(baseline_score.score), "baseline_rows": rows(baseline_score),
+              "baseline_cost_usd": round(spent(), 4), "optimized": None, "stopped": None}
+
+    def finish(stopped: str | None) -> None:
+        report.update(stopped=stopped, cost_usd=round(spent(), 4), student_calls=len(student.history),
+                      reflection_calls=len(reflection.history))
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as handle:
+                json.dump(report, handle, indent=1)
+        print(f"known cost: ${report['cost_usd']} ({report['student_calls']} student calls, {report['reflection_calls']} reflection calls)")
+
+    if args.limit:
+        return finish("smoke: baseline only")
+    if args.cost_cap is not None and spent() > args.cost_cap:
+        return finish("cost cap reached after the baseline")
 
     optimizer = dspy.GEPA(
         metric=metric,
         auto="light",
-        reflection_lm=dspy.LM(args.reflection_model, **lm_kwargs),
+        reflection_lm=reflection,
+        seed=args.gepa_seed,
     )
     optimized = optimizer.compile(program, trainset=trainset)
 
+    optimized.save("optimized_program.json")
+    # GEPA that never asked its reflection model did not optimize anything: the provider refused, or the run broke.
+    if not reflection.history or refused():
+        return finish(f"invalid: the optimizer made {len(reflection.history)} reflection calls ({refused() or 'no refusal text seen'}); no optimized score")
+    if args.cost_cap is not None and spent() > args.cost_cap:
+        return finish("cost cap reached after GEPA; the optimized prompt is saved and not scored")
     optimized_score = evaluate(optimized)
+    report.update(optimized=float(optimized_score.score), optimized_rows=rows(optimized_score))
+    finish(None)
     print(f"\nbaseline:  {baseline_score}")
     print(f"optimized: {optimized_score}")
 
-    optimized.save("optimized_program.json")
     print("saved optimized program -> optimized_program.json")
 
 
