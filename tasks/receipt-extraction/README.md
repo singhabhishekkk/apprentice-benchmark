@@ -4,7 +4,9 @@
 
 This is a deliberately harder, messier task than Task 1: real OCR noise, longer inputs, twice the data.
 
-## Results
+## Results (withdrawn, 13 December 2026)
+
+**Do not quote the scores in this section.** 3 of the 60 held-out receipts are also training rows with the same answer, and 2 held-out receipts are repeated. For a fine-tuned model those 3 rows are not a test. The table and the text below stay as the record of the July 2026 runs. The split will be rebuilt without repeated receipts and every row measured again. The audit is in [RERUN-2026-12-RESULTS.md](../../RERUN-2026-12-RESULTS.md).
 
 | Model | Score |
 |---|---|
