@@ -8,7 +8,14 @@ run_one() {  # task metric model seed
     local task=$1 metric=$2 model=$3 seed=$4 name
     name="${task}__$(echo "$model" | tr '/' '_')__s${seed}"
     mkdir -p "rerun-results/$name"
-    if [ -f "rerun-results/$name/result.json" ]; then echo "skip $name (done)"; return; fi
+    local result="rerun-results/$name/result.json"
+    if [ -f "$result" ]; then
+        # A run stopped at its cap or marked invalid also writes a file, with no optimized score.
+        if python3 -c 'import json, sys; sys.exit(json.load(open(sys.argv[1]))["optimized"] is None)' "$result"; then
+            echo "skip $name (done)"; return
+        fi
+        mv "$result" "${result%.json}.incomplete-$(date +%s).json"
+    fi
     (cd "rerun-results/$name" && uv run --quiet --project "$root" python "$root/gepa_optimize.py" \
         --data "$root/tasks/$task/golden.csv" --metric "$metric" --model "$model" --reflection-model "$model" \
         --gepa-seed "$seed" --cost-cap "${COST_CAP:-0.80}" --out result.json > run.log 2>&1)
