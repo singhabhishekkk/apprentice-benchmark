@@ -4,9 +4,20 @@
 
 This is a deliberately harder, messier task than Task 1: real OCR noise, longer inputs, twice the data.
 
-## Results (withdrawn, 13 December 2026)
+## Results
 
-**Do not quote the scores in this section.** 3 of the 60 held-out receipts are also training rows with the same answer, and 2 held-out receipts are repeated. For a fine-tuned model those 3 rows are not a test. The table and the text below stay as the record of the July 2026 runs. The split will be rebuilt without repeated receipts and every row measured again. The audit is in [RERUN-2026-12-RESULTS.md](../../RERUN-2026-12-RESULTS.md).
+An audit in December 2026 found that 3 of the 60 held-out receipts (positions 15, 26 and 38) are also training rows, and that 2 (24 and 49) are repeats of other held-out receipts. The scores below are the July 2026 runs on all 60 rows. What the 3 shared rows can change:
+
+| Model | All 60 rows | The 57 rows that are not in training |
+|---|---|---|
+| Qwen3.5-4B, fine-tuned | 89.2 | 88.6 to 93.9 (bound) |
+| Gemma 4 E4B, fine-tuned | 87.1 | 86.4 to 91.7 (bound) |
+| GPT-4o-mini, GEPA-optimized prompt | 84.2 | 84.2 (scored) |
+| GPT-5.4-mini, GEPA-optimized prompt | 79.6 | 79.4 (scored) |
+
+A bound covers every possible score on the 3 shared rows, from 0 to 100. The prompted models were scored again from their saved answers. Both fine-tuned models stay above both optimized prompts.
+
+All runs on the 60 rows:
 
 | Model | Score |
 |---|---|
