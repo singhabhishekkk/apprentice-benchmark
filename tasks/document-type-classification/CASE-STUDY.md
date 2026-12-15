@@ -12,26 +12,25 @@ This task uses OCR text from a corrected Tobacco3482 variant on Hugging Face. Th
 
 | System | Score |
 |---|---|
-| gpt-5.4-mini with shipped paperless-gpt prompt | 78.33 |
-| gpt-5.4-mini with GEPA-optimized prompt | 81.67 |
+| claude-haiku-5-5 with shipped paperless-gpt prompt | 76.67 |
+| claude-haiku-5-5 with GEPA-optimized prompt, mean of 3 seeds | 80.56 (80.00 to 81.67) |
 | Qwen3.5-4B, raw | 71.67 |
 | Qwen3.5-4B, fine-tuned on 140 examples | **80.00** |
 | Gemma 4 E4B, raw | 63.33 |
 | Gemma 4 E4B, fine-tuned on 140 examples | **86.67** |
 
-No score goes here until a real run prints it. The fine-tuned Gemma 4 E4B is the strongest system measured on this task: +8.34 over the prompt paperless-gpt ships and +5.00 over the GEPA-optimized frontier prompt, from 140 verified training examples. Adapter: [apprentice-gemma4-e4b-lora-document-types](https://huggingface.co/singhabhishekkk/apprentice-gemma4-e4b-lora-document-types).
+No score goes here until a real run prints it. The fine-tuned Gemma 4 E4B is the strongest system measured on this task: 10.00 points over the prompt paperless-gpt ships and 6.11 over the mean of the GEPA-optimized prompt, from 140 verified training examples. The held-out set has 60 rows, so one row is 1.67 points. The July 2026 comparison with gpt-5.4-mini is in the [README](README.md). Adapter: [apprentice-gemma4-e4b-lora-document-types](https://huggingface.co/singhabhishekkk/apprentice-gemma4-e4b-lora-document-types).
 
-## Projected cost per 1,000 documents
+## Cost per 1,000 documents, claude-haiku-5-5
 
-OpenAI's published GPT-5.4 mini text pricing is $0.75 per 1M input tokens and $4.50 per 1M output tokens. For 1,000 document-type calls:
+Measured on the 60 held-out rows in December 2026 and scaled to 1,000 documents, with caching disabled:
 
-```text
-projected_cost_usd =
-  (input_tokens_per_doc * 1000 / 1_000_000 * 0.75)
-  + (output_tokens_per_doc * 1000 / 1_000_000 * 4.50)
-```
+| Prompt | US dollars per 1,000 documents |
+|---|---|
+| Shipped paperless-gpt prompt | 0.15 |
+| GEPA-optimized prompt, mean of 3 seeds | 0.31 (0.25 to 0.43) |
 
-The tokenizer-specific token count is pending a real benchmark run. Until that run prints token totals, this page publishes the formula and published rates only.
+The optimized prompt is longer, so it costs more per call. Token totals and raw files: [RERUN-2026-12-RESULTS.md](../../RERUN-2026-12-RESULTS.md).
 
 ## Local-serving angle
 

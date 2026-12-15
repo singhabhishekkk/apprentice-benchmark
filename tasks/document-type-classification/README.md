@@ -8,8 +8,8 @@ This task is a case study for [icereed/paperless-gpt](https://github.com/icereed
 
 | Model | Score |
 |---|---|
-| gpt-5.4-mini, plain paperless-gpt prompt | 78.33 |
-| gpt-5.4-mini, GEPA-optimized prompt | 81.67 |
+| claude-haiku-5-5, plain paperless-gpt prompt | 76.67 |
+| claude-haiku-5-5, GEPA-optimized prompt, mean of 3 seeds | 80.56 (80.00 to 81.67) |
 | Qwen3.5-4B, no fine-tune | 71.67 |
 | Qwen3.5-4B, fine-tuned on 140 examples | **80.00** ([adapter](https://huggingface.co/singhabhishekkk/apprentice-qwen35-4b-lora-document-types)) |
 | Gemma 4 E4B, no fine-tune | 63.33 |
@@ -17,7 +17,11 @@ This task is a case study for [icereed/paperless-gpt](https://github.com/icereed
 
 The fine-tuned Gemma also ships as a q4_k_m GGUF in the same repo, verified working in Ollama (2026-07-12, `colab_gguf_export.ipynb` printed a valid class name): `ollama run hf.co/singhabhishekkk/apprentice-gemma4-e4b-lora-document-types`
 
-All rows measured on the same 60 held-out rows, same seed, same split (exact match, 0 to 100). gpt-5.4-mini and Qwen runs 2026-07-10; Gemma run 2026-07-12 (Colab notebook in this folder). The fine-tuned Qwen beats the frontier model as paperless-gpt ships it (78.33) and lands 1.67 short of the GEPA-optimized teacher. The fine-tuned Gemma 4 E4B beats both: +8.34 over the shipped prompt and +5.00 over the GEPA-optimized teacher, from a raw score of 63.33. No pending number is published until the corresponding command or notebook prints it.
+All rows measured on the same 60 held-out rows, same seed, same split (exact match, 0 to 100). One row is 1.67 points. claude-haiku-5-5 runs December 2026, raw files in [rerun-results](../../rerun-results/), method in [RERUN-2026-12-RULES.md](../../RERUN-2026-12-RULES.md); Qwen run 2026-07-10; Gemma run 2026-07-12 (Colab notebook in this folder). The fine-tuned Qwen scores 3.33 points above the shipped prompt and 0.56 below the mean of the optimized prompt, which is less than one row. Scoring the same three optimized prompts a second time gave 80.00, 78.33 and 83.33, so a difference of one or two rows is noise. The fine-tuned Gemma 4 E4B scores 10.00 points above the shipped prompt and 6.11 above the mean of the optimized prompt, from a raw score of 63.33. Each fine-tune is one training run on one seed. No pending number is published until the corresponding command or notebook prints it.
+
+### Earlier comparison (July 2026)
+
+The first version of this table compared against gpt-5.4-mini, which this benchmark no longer uses. Its runs of 2026-07-10 on the same 60 rows: 78.33 with the plain prompt, 81.67 with the GEPA-optimized prompt (one seed).
 
 ## Dataset stats
 
@@ -40,14 +44,15 @@ class distribution:
 
 ## Reproduce
 
-**gpt-5.4-mini (needs an OpenAI API key):**
+**claude-haiku-5-5 (needs an Anthropic API key).** Run it with `--gepa-seed 0`, `1` and `2` for the three seeds:
 
 ```bash
 python prepare_data.py
-export OPENAI_API_KEY=sk-...
+export ANTHROPIC_API_KEY=sk-ant-...
 python ../../gepa_optimize.py --data golden.csv \
   --metric exact \
-  --model openai/gpt-5.4-mini --reflection-model openai/gpt-5.4-mini
+  --model anthropic/claude-haiku-5-5 --reflection-model anthropic/claude-haiku-5-5 \
+  --gepa-seed 0
 ```
 
 **Two fine-tunes (free, GPU Colab):** open `colab_finetune_both.ipynb` in [Google Colab](https://colab.research.google.com) to run Qwen3.5-4B and Gemma 4 E4B in one session (GPU memory freed between models), or `colab_finetune_qwen.ipynb` / `colab_finetune_gemma.ipynb` individually. Set runtime to GPU, run all cells. Same 200 rows, same seed, same split, exact-match metric.
