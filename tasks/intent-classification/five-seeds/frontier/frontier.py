@@ -11,7 +11,10 @@ LABELS = json.load(open(DATA / "labels.json"))
 ROWS = [json.loads(line) for line in open(DATA / "test.jsonl")]
 GOLD = [json.loads(r["output"])["intent"] for r in ROWS]
 ARMS = {"O5": ("claude-opus-5", "high"), "O55": ("claude-opus-5-5", "high"), "H55": ("claude-haiku-5-5", "medium"),
-        "O55S": ("claude-opus-5-5", "high")}
+        "O55S": ("claude-opus-5-5", "high"), "H55D": ("claude-haiku-5-5", "medium"), "O55D": ("claude-opus-5-5", "high")}
+# One sentence for each label, from arXiv 2612.23206 (MIT): github.com/BjBodner/decision-model-prompt-optimizers, data/b77/oneline.json
+SENTENCES = json.load(open(HERE / "label_descriptions.json"))
+DESCRIBED = "\n".join(f"{l}: {SENTENCES[l.replace('_', ' ')]}" for l in LABELS)
 PRICE = {"claude-opus-5": (5.0, 25.0), "claude-opus-5-5": (4.0, 20.0), "claude-haiku-5-5": (0.10, 0.50)}
 SYSTEM = ("You classify one customer message to a bank into exactly one intent.\n"
           "The intents are:\n" + "\n".join(LABELS) + "\n"
@@ -31,7 +34,7 @@ def shots() -> str:
 
 def params(arm: str, text: str) -> dict:
     model, effort = ARMS[arm]
-    system = SYSTEM + (shots() if arm == "O55S" else "")
+    system = SYSTEM.replace("\n".join(LABELS), DESCRIBED) if arm.endswith("D") else SYSTEM + (shots() if arm == "O55S" else "")
     return dict(model=model, max_tokens=4000, output_config={"effort": effort, "format": FORMAT},
                 system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral", "ttl": "1h"}}],
                 messages=[{"role": "user", "content": text}])

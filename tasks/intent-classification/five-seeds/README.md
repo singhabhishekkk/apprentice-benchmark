@@ -69,29 +69,37 @@ python audit/audit.py audit/result.json
 The script first checks that the three splits saved on the GPU machine reproduce, for every
 model. `audit/result.json` is our output.
 
-## 3. Our own frontier runs on Banking77 (26 Nov 2026)
+## 3. Our own frontier runs on Banking77 (26 Nov and 16 Dec 2026)
 
-The same 3,080 test rows, the 77 label names in the prompt, one request a row, a structured
-answer so that every answer is a valid label.
+The same 3,080 test rows, one request a row, a structured answer so that every answer is a
+valid label. The prompt holds the 77 label names. Two rows add one sentence for each label.
 
 | Model | Accuracy (95% interval) | Cost for the 3,080 rows |
 |---|---|---|
 | Our head on Qwen3.5-4B, five seeds | 92.9 to 94.2, mean 93.7 | runs on the user's machine |
 | Claude Opus 5.5, with one example for each label | 89.9 (88.8 to 90.9) | $3.23 |
+| Claude Opus 5.5, with one sentence for each label | 89.8 (88.7 to 90.8) | $3.22 |
 | Claude Opus 5.5 | 89.1 (87.9 to 90.1) | $2.63 |
 | Claude Opus 5, our run | 84.5 (83.2 to 85.7) | $3.45 |
 | Claude Opus 5, as published by OpenRouter | 84.4 | not ours |
+| Claude Haiku 5.5, with one sentence for each label | 84.4 (83.0 to 85.6) | $0.11 |
 | Claude Haiku 5.5 | 80.9 (79.5 to 82.3) | $0.08 |
 
 Our run of Claude Opus 5 confirms the published number. The newer Claude Opus 5.5 is 4.6
 points better, so the head's lead is about 4 points over Opus 5.5 (4.6 over 89.1, and 3.8 over
 89.9 with examples), not 9. The frontier answers were used for scoring only.
 
+The two rows with a sentence for each label were added on 16 December 2026, after a paper reported
+that such sentences help on this data set (arXiv 2612.23206). The sentences are the paper's own,
+unchanged: `frontier/label_descriptions.json`, MIT licence, from
+github.com/BjBodner/decision-model-prompt-optimizers. They add 3.4 points for Claude Haiku 5.5 and
+0.8 for Claude Opus 5.5. The lowest of our five seeds, 92.9, is above the range of every frontier row.
+
 Files: `frontier/frontier.py`, `frontier/out/answers_<arm>.jsonl` (the label and token counts
 for every row) and `frontier/out/result_<arm>.json`. The script needs `labels.json` and
 `test.jsonl` from `../prepare_banking77.py`. The arm with examples also needs
 `train_full.jsonl`, all training rows in the same format. The `usd` field in the result files
-over-states the two Opus 5.5 arms, because the script priced cache reads too high. The costs in
+over-states the three Opus 5.5 arms, because the script priced cache reads too high. The costs in
 the table use the listed prices.
 
 ## The same recipe on a MacBook and on the RTX 5090
