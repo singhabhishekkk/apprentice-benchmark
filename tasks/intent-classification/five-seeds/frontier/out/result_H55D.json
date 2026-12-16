@@ -1,0 +1,9 @@
+{
+ "arm": "H55D",
+ "model": "claude-haiku-5-5",
+ "rows": 3080,
+ "right": 2598,
+ "accuracy": 84.35,
+ "no_answer": 0,
+ "usd": 0.11
+}

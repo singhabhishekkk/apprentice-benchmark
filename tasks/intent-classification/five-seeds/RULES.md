@@ -99,3 +99,16 @@ more than 3 points, the write-up names the likely cause.
 
 **Predictions.** O5 82 to 88. O55 84 to 90. H55 76 to 84. O55S 88 to 93, still under the head's
 93.7 mean.
+
+## Addition to section 3 (fixed 16 Dec 2026, before any call of these two arms)
+
+| Arm | Model | Effort |
+|---|---|---|
+| H55D | `claude-haiku-5-5`, with one sentence for each label in the prompt | medium |
+| O55D | `claude-opus-5-5`, with one sentence for each label in the prompt | high |
+
+**Why.** A developer writes such sentences. If they close the gap, our comparison is not fair.
+
+**Line.** The lowest of our five seeds (92.9) is above the upper end of O55D's 95% interval.
+
+**Predictions.** H55D 82.5 to 86.0. O55D 89.0 to 91.5. The line holds with a chance of 92%.
